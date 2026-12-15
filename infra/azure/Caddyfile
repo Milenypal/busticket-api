@@ -1,0 +1,19 @@
+# Proxy inverso HTTPS de BusTicket en Azure.
+{$PUBLIC_HOST} {
+	encode gzip
+	# API NestJS
+	handle /api/* {
+		reverse_proxy api:{$API_PORT}
+	}
+	# Keycloak: solo los endpoints OpenID Connect del realm (token, certs, discovery).
+	# La consola de administración (/admin) no se publica.
+	handle /realms/* {
+		reverse_proxy identidad:8080
+	}
+	handle /resources/* {
+		reverse_proxy identidad:8080
+	}
+	handle {
+		respond "BusTicket API en Azure. Pruebe /api/salud" 200
+	}
+}

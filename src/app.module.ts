@@ -1,0 +1,14 @@
+import {MiddlewareConsumer, Module, NestModule} from '@nestjs/common';
+import {InfraModule} from './infra/infra.module';
+import {SaludModule} from './salud/salud.module';
+import {CatalogoModule} from './catalogo/catalogo.module';
+import {TaquillaModule} from './taquilla/taquilla.module';
+import {LoggingMiddleware} from './common/middleware/logging.middleware';
+import {JsonMiddleware} from './common/middleware/json.middleware';
+
+@Module({imports: [InfraModule, SaludModule, CatalogoModule, TaquillaModule]})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(LoggingMiddleware, JsonMiddleware).forRoutes('{*ruta}');
+  }
+}
