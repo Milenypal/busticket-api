@@ -1,8 +1,10 @@
+import {ApiTags} from '@nestjs/swagger';
 import {Controller, Get, Param, ParseIntPipe, Query} from '@nestjs/common';
 import {BusquedaDto} from './dto/busqueda.dto';
 import {CatalogoService} from './catalogo.service';
 
 /** Consultas públicas: rutas, viajes futuros y mapa de asientos. */
+@ApiTags('Catálogo público')
 @Controller()
 export class CatalogoController {
   constructor(private service: CatalogoService) {}
