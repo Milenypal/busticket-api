@@ -131,8 +131,7 @@ El flujo `.github/workflows/entrega.yml` compila, prueba, publica la imagen en G
    - `AZURE_VM_HOST`: `busticket-grupo5.eastus.cloudapp.azure.com`
    - `AZURE_VM_USER`: `azureuser`
    - `AZURE_VM_SSH_KEY`: la clave privada copiada.
-3. **Settings → Secrets and variables → Actions → Variables**: cree `DESPLIEGUE_ACTIVO` con valor `si`.
-4. Cada merge a `main` actualizará la VM. Revise la pestaña **Actions** para la evidencia del despliegue.
+3. Cada merge a `main` actualizará la VM. Revise la pestaña **Actions** para la evidencia del despliegue. También puede lanzarlo a mano con **Actions → Pruebas y despliegue de BusTicket → Run workflow**.
 
 ## 7. Apagar y eliminar
 

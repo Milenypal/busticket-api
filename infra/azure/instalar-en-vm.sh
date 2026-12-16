@@ -3,7 +3,7 @@
 # Ejecútelo DENTRO de la máquina virtual (Ubuntu 24.04):
 #   bash instalar-en-vm.sh <usuario-o-organizacion-github> <nombre-dns-completo>
 # Ejemplo:
-#   bash instalar-en-vm.sh panterinoak busticket-grupo5.eastus.cloudapp.azure.com
+#   bash instalar-en-vm.sh Milenypal busticket-mileny.chilecentral.cloudapp.azure.com
 set -euo pipefail
 OWNER="${1:?Indique el usuario u organización de GitHub dueño de los repositorios}"
 PUBLIC_HOST="${2:?Indique el nombre DNS de la VM, por ejemplo busticket-grupo5.eastus.cloudapp.azure.com}"
