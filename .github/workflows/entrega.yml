@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -50,7 +51,7 @@ jobs:
         run: docker compose down
   publicar:
     needs: verificar
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions: {contents: read, packages: write}
     steps:
@@ -68,10 +69,9 @@ jobs:
           docker push "$image:main"
   desplegar:
     # Despliegue continuo en la máquina virtual de Azure (ver docs/DESPLIEGUE-AZURE.md).
-    # Se activa con la variable de repositorio DESPLIEGUE_ACTIVO=si y los secretos
-    # AZURE_VM_HOST, AZURE_VM_USER y AZURE_VM_SSH_KEY del entorno "azure".
+    # Usa los secretos AZURE_VM_HOST, AZURE_VM_USER y AZURE_VM_SSH_KEY del entorno "azure".
+    # El if de un job se evalúa antes de entrar al entorno, por eso no depende de variables del entorno.
     needs: publicar
-    if: vars.DESPLIEGUE_ACTIVO == 'si'
     runs-on: ubuntu-latest
     environment: azure
     steps:
