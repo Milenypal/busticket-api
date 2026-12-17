@@ -1,3 +1,4 @@
+import {ApiBearerAuth, ApiTags} from '@nestjs/swagger';
 import {Body, Controller, Get, Param, ParseIntPipe, Patch, Post, UseGuards} from '@nestjs/common';
 import {Operador} from '../auth/operador.decorator';
 import {OperadorGuard} from '../auth/operador.guard';
@@ -8,6 +9,8 @@ import {PasajerosService} from './pasajeros.service';
 import {VentasService} from './ventas.service';
 
 /** Operaciones privadas: requieren un JWT de Keycloak con el rol "taquilla". */
+@ApiTags('Taquilla (requiere JWT)')
+@ApiBearerAuth()
 @Controller()
 @UseGuards(OperadorGuard)
 export class TaquillaController {

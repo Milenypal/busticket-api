@@ -53,3 +53,20 @@ test('ciclo de taquilla, concurrencia, cancelaci�n y reintento de pago',async(
   assert.equal(c.body.Monto,primero.Tarifa);
   assert.equal((await api('/reservas/'+id+'/cancelacion','PATCH',{},jwt)).status,409);
 });
+test('página de demostración, token por el servidor y Swagger',async()=>{
+  const raiz=base.replace(/\/api$/,'');
+  const pagina=await fetch(base+'/demo');
+  assert.equal(pagina.status,200);
+  assert.match(pagina.headers.get('content-type'),/text\/html/);
+  assert.match(await pagina.text(),/BusTicket/);
+  const malo=await fetch(base+'/demo/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientSecret:'incorrecto'})});
+  assert.equal(malo.status,401);
+  const bueno=await fetch(base+'/demo/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientSecret:process.env.DEMO_CLIENT_SECRET})});
+  assert.equal(bueno.status,201);
+  const jwt=(await bueno.json()).access_token;
+  assert.equal((await api('/pasajeros','GET',undefined,jwt)).status,200);
+  const docs=await fetch(raiz+'/api/docs-json');
+  assert.equal(docs.status,200);
+  const openapi=await docs.json();
+  assert.ok(openapi.paths['/api/reservas'],'Swagger debe documentar /api/reservas');
+});

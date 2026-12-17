@@ -1,4 +1,5 @@
 import {Controller, Get, Inject, Injectable, Module} from '@nestjs/common';
+import {ApiTags} from '@nestjs/swagger';
 import sql from 'mssql';
 import {CACHE, Cache, DB} from '../infra/infra.module';
 
@@ -11,6 +12,7 @@ export class SaludService {
   }
 }
 
+@ApiTags('Salud')
 @Controller('salud')
 export class SaludController {
   constructor(private service: SaludService) {}
