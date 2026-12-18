@@ -2,20 +2,20 @@
 @api = http://localhost:3000/api
 @oidc = http://localhost:8090/realms/busticket/protocol/openid-connect
 # --- Azure (comente las dos líneas anteriores y reemplace el nombre DNS de su VM) ---
-# @api = https://busticket-grupo5.eastus.cloudapp.azure.com/api
-# @oidc = https://busticket-grupo5.eastus.cloudapp.azure.com/realms/busticket/protocol/openid-connect
-# En la VM, el secreto de la taquilla se muestra al final de infra/azure/instalar-en-vm.sh.
+# @api = https://busticket-mileny.chilecentral.cloudapp.azure.com/api
+# @oidc = https://busticket-mileny.chilecentral.cloudapp.azure.com/realms/busticket/protocol/openid-connect
+# En la VM, lea el secreto con: grep DEMO_CLIENT_SECRET ~/busticket/busticket-api/.env
 # En PowerShell ejecute: $env:DEMO_CLIENT_SECRET = (Get-Content .env | Select-String '^DEMO_CLIENT_SECRET=').Line.Split('=',2)[1]
 # Abra VS Code desde esa terminal o reemplace el valor localmente sin guardarlo en Git.
 @secret = {{$processEnv DEMO_CLIENT_SECRET}}
 ### 1. Estado
 GET {{api}}/salud
-### 2. Cat�logo
+### 2. Catálogo
 GET {{api}}/rutas
 ### 3. Buscar viajes
 # @name viajes
 GET {{api}}/viajes?origen=Lima&destino=Ica
-### 4. Mapa de asientos (demostraci�n con datos iniciales)
+### 4. Mapa de asientos (demostración con datos iniciales)
 # @name asientos
 GET {{api}}/viajes/{{viajes.response.body.$[0].ViajeID}}/asientos
 ### 5. Token de la taquilla
@@ -34,7 +34,7 @@ Content-Type: application/json
 ### 7. Listar pasajeros propios
 GET {{api}}/pasajeros
 Authorization: Bearer {{login.response.body.$.access_token}}
-### 8. Reservar (sustituir AsientoID si ya est� ocupado)
+### 8. Reservar (sustituir AsientoID si ya está ocupado)
 # @name reserva
 POST {{api}}/reservas
 Authorization: Bearer {{login.response.body.$.access_token}}
@@ -44,7 +44,7 @@ Content-Type: application/json
 ### 9. Consultar
 GET {{api}}/reservas/{{reserva.response.body.$.ReservaID}}
 Authorization: Bearer {{login.response.body.$.access_token}}
-### 10. Registrar un pago de demostraci�n
+### 10. Registrar un pago de demostración
 POST {{api}}/reservas/{{reserva.response.body.$.ReservaID}}/pagos
 Authorization: Bearer {{login.response.body.$.access_token}}
 Content-Type: application/json
@@ -59,7 +59,7 @@ Authorization: Bearer {{login.response.body.$.access_token}}
 Content-Type: application/json
 
 {"documento":"{{pasajero.response.body.$.Documento}}","nombre":"Ana de Prueba Actualizada"}
-### 13. Cancelar antes de vender; despu�s de vender se espera 409
+### 13. Cancelar antes de vender; después de vender se espera 409
 PATCH {{api}}/reservas/{{reserva.response.body.$.ReservaID}}/cancelacion
 Authorization: Bearer {{login.response.body.$.access_token}}
 
@@ -77,3 +77,7 @@ Content-Type: application/json
 {"documento":"x","nombre":"A"}
 ### 16. Sin token recibe 401 (JWT de Keycloak)
 GET {{api}}/pasajeros
+### 17. Login del taquillero (navegador): abra {{api}}/demo y pulse "Iniciar sesión con Keycloak".
+# El backend guarda los tokens en Redis y el navegador solo recibe la cookie HttpOnly bt_sesion.
+# Sin esa cookie, la sesión responde 401:
+GET {{api}}/auth/sesion
