@@ -28,6 +28,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px;font-weig
 input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
 button{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;margin-top:12px}
+a.btn{display:inline-block;background:var(--navy);color:#fff;border-radius:8px;padding:10px 14px;font-weight:700;text-decoration:none;margin-top:12px}
 button.alt{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
 button.orange{background:var(--orange)}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -72,18 +73,22 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:18px}
     <div class="pill"><span class="dot" id="dApi"></span>API NestJS</div>
     <div class="pill"><span class="dot" id="dSql"></span>SQL Server</div>
     <div class="pill"><span class="dot" id="dRedis"></span>Redis</div>
-    <div class="pill"><span class="dot" id="dKc"></span>Keycloak (token)</div>
+    <div class="pill"><span class="dot" id="dKc"></span>Sesión Keycloak</div>
   </div>
   <button class="alt" id="bSalud">Volver a comprobar</button>
 </section>
 
 <section class="card">
-  <h2><span class="step">1</span>Token de la taquilla (Keycloak)</h2>
-  <p class="hint">Flujo client_credentials del cliente taquilla-demo. El secreto no se guarda.</p>
-  <label for="secreto">Secreto del cliente</label>
-  <input id="secreto" type="password" autocomplete="off" placeholder="DEMO_CLIENT_SECRET">
-  <button id="bToken">Obtener token</button>
-  <div class="claims" id="claims"></div>
+  <h2><span class="step">1</span>Sesión del taquillero (Keycloak)</h2>
+  <p class="hint">Login en la pantalla de Keycloak. El token vive en el servidor (Redis) y se renueva solo antes de vencer.</p>
+  <div id="sinSesion">
+    <a class="btn" href="/api/auth/login">Iniciar sesión con Keycloak</a>
+  </div>
+  <div id="conSesion" style="display:none">
+    <div class="claims"><b>Usuario:</b> <span id="sUsuario"></span><br><b>Rol:</b> taquilla<br><b>Token vence en:</b> <span id="sCuenta"></span> <span class="hint">(se renueva automáticamente)</span><br><b>Sesión hasta:</b> <span id="sFin"></span></div>
+    <button class="alt" id="bRenovar">Renovar token ahora</button>
+    <form method="post" action="/api/auth/logout" style="display:inline"><button class="orange" type="submit">Cerrar sesión</button></form>
+  </div>
 </section>
 
 <section class="card">
@@ -151,7 +156,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:18px}
 </main>
 <footer>BusTicket · Laboratorio de Backend Inteligente y APIs Autónomas · Universidad Autónoma del Perú · 2026</footer>
 <script>
-var S={token:null,viaje:null,asiento:null,pasajero:null,reserva:null,solicitud:null,vendida:null};
+var S={sesion:null,viaje:null,asiento:null,pasajero:null,reserva:null,solicitud:null,vendida:null};
 function $(id){return document.getElementById(id)}
 function lima(v){return new Date(v).toLocaleString('es-PE',{timeZone:'America/Lima',dateStyle:'medium',timeStyle:'short'})}
 function soles(v){return 'S/ '+Number(v).toFixed(2)}
@@ -160,8 +165,7 @@ function log(m,u,st,ms){var tr=document.createElement('tr');var c=st<300?'b2':st
   var b=$('log').tBodies[0];b.insertBefore(tr,b.firstChild)}
 function api(m,u,body,opt){opt=opt||{};var h={};var t0=performance.now();
   if(body!==undefined){h['Content-Type']=opt.tipo||'application/json'}
-  if(S.token&&!opt.sinToken)h['Authorization']='Bearer '+S.token;
-  return fetch(u,{method:m,headers:h,body:body===undefined?undefined:(opt.tipo?body:JSON.stringify(body))}).then(function(r){
+  return fetch(u,{method:m,headers:h,credentials:opt.sinToken?'omit':'same-origin',body:body===undefined?undefined:(opt.tipo?body:JSON.stringify(body))}).then(function(r){
     var ms=Math.round(performance.now()-t0);log(m,u.replace(location.origin,''),r.status,ms);
     return r.text().then(function(t){var d;try{d=JSON.parse(t)}catch(e){d=t}return {ok:r.ok,status:r.status,data:d}})})}
 function show(id,r){var o=$(id);o.style.display='block';o.textContent=r.status+'\n'+JSON.stringify(r.data,null,2)}
@@ -169,7 +173,6 @@ function salud(){['dApi','dSql','dRedis'].forEach(function(i){$(i).className='do
   api('GET','/api/salud').then(function(r){$('dApi').className='dot ok';
     $('dSql').className='dot '+(r.ok&&r.data.sql==='ok'?'ok':'err');$('dRedis').className='dot '+(r.ok&&r.data.redis==='ok'?'ok':'err')})
   .catch(function(){$('dApi').className='dot err'})}
-function decode(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(e){return{}}}
 function rutas(){api('GET','/api/rutas').then(function(r){if(!r.ok)return;var s=$('ruta');s.innerHTML='';
   r.data.forEach(function(x){var o=document.createElement('option');o.value=x.Origen+'|'+x.Destino;o.textContent=x.Origen+' → '+x.Destino;s.appendChild(o)})})}
 function resumen(){var p=[];p.push(S.viaje?'Viaje '+S.viaje.ViajeID+' ('+S.viaje.Origen+' → '+S.viaje.Destino+')':'viaje pendiente');
@@ -179,10 +182,14 @@ function asientos(){if(!S.viaje)return;api('GET','/api/viajes/'+S.viaje.ViajeID+
     if(S.asiento&&S.asiento.AsientoID===a.AsientoID&&a.Disponible)b.className+=' sel';
     b.onclick=function(){if(!a.Disponible)return;S.asiento=a;asientos();resumen()};g.appendChild(b)})})}
 $('bSalud').onclick=salud;
-$('bToken').onclick=function(){var t0=performance.now();api('POST','/api/demo/token',{clientSecret:$('secreto').value},{sinToken:true}).then(function(r){
-  if(!r.ok){$('dKc').className='dot err';$('claims').innerHTML='<span style="color:var(--err)">'+(r.data.message||'Error')+'</span>';return}
-  S.token=r.data.access_token;$('dKc').className='dot ok';var c=decode(S.token);var roles=(c.realm_access&&c.realm_access.roles||[]).filter(function(x){return x.indexOf('default')<0&&x.indexOf('offline')<0&&x.indexOf('uma')<0});
-  $('claims').innerHTML='<b>iss:</b> '+c.iss+'<br><b>aud:</b> '+c.aud+'<br><b>roles:</b> '+roles.join(', ')+'<br><b>sub:</b> '+c.sub+'<br><b>expira:</b> '+new Date(c.exp*1000).toLocaleTimeString('es-PE')})};
+function cuenta(){if(!S.sesion)return;var s=Math.max(0,Math.round((new Date(S.sesion.tokenExpira)-Date.now())/1000));$('sCuenta').textContent=Math.floor(s/60)+' min '+(s%60)+' s'}
+function verSesion(r){if(!r.ok){S.sesion=null;$('sinSesion').style.display='block';$('conSesion').style.display='none';$('dKc').className='dot';return}
+  S.sesion=r.data;$('dKc').className='dot ok';$('sinSesion').style.display='none';$('conSesion').style.display='block';
+  $('sUsuario').textContent=r.data.nombre+' ('+r.data.usuario+')';$('sFin').textContent=new Date(r.data.sesionExpira).toLocaleTimeString('es-PE');cuenta()}
+function sesion(){return api('GET','/api/auth/sesion').then(verSesion)}
+$('bRenovar').onclick=function(){api('POST','/api/auth/renovar').then(function(r){if(r.ok)sesion();else verSesion(r)})};
+setInterval(cuenta,1000);
+setInterval(function(){if(S.sesion)sesion()},60000);
 $('bViajes').onclick=function(){var p=$('ruta').value.split('|');var q='?origen='+encodeURIComponent(p[0]||'')+'&destino='+encodeURIComponent(p[1]||'');
   if($('fecha').value)q+='&fecha='+$('fecha').value;
   api('GET','/api/viajes'+q).then(function(r){var b=$('tViajes').tBodies[0];b.innerHTML='';if(!r.ok)return;
@@ -209,7 +216,7 @@ $('t409').onclick=function(){var v=S.vendida;if(!v||!S.pasajero){alertar();retur
 $('t409b').onclick=function(){var v=S.vendida;if(!v){alertar();return}api('PATCH','/api/reservas/'+v.reserva.ReservaID+'/cancelacion')};
 function alertar(){log('—','Primero complete una venta (pasos 1 a 6)',0,0)}
 $('doc').value='DNI'+Math.floor(Math.random()*90000000+10000000);
-salud();rutas();
+salud();rutas();sesion();
 </script>
 </body>
 </html>

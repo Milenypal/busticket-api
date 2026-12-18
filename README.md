@@ -53,7 +53,10 @@ La guía paso a paso está en `docs/DESPLIEGUE-AZURE.md`. Resumen: cree una VM U
 ## Integración y despliegue continuo
 El flujo verifica compilación, pruebas unitarias e integración en cada pull request y en main. Obtiene el repo público busticket-db del mismo propietario. Tras superar las pruebas en main publica una imagen versionada en GHCR y, con los secretos del entorno `azure` (`AZURE_VM_HOST`, `AZURE_VM_USER`, `AZURE_VM_SSH_KEY`), actualiza la VM por SSH con `infra/azure/actualizar.sh`.
 
-## Página de demostración y Swagger
+## Panel de taquilla, login con Keycloak y Swagger
 
-- `GET /api/demo`: página web que muestra el estado (API, SQL Server, Redis y Keycloak) y recorre la venta completa: token de la taquilla, búsqueda de viajes, mapa de asientos, pasajero, reserva, reintento idempotente, pago y comprobante, además de las validaciones 401, 400, 415 y 409. El secreto de la taquilla se escribe en la página y no se guarda.
-- `GET /api/docs`: documentación OpenAPI (Swagger UI) de todos los endpoints; el botón *Authorize* acepta el JWT de Keycloak.
+- `GET /api/demo`: panel de taquilla. El botón **Iniciar sesión con Keycloak** abre la pantalla de login de Keycloak (usuarios `taquilla1` y `taquilla2`, contraseña `TAQUILLA_PASSWORD` del `.env`). Después muestra el estado del sistema y recorre la venta: viajes, mapa de asientos, pasajero, reserva, reintento idempotente, pago y comprobante, además de las validaciones 401, 400, 415 y 409.
+- Patrón Backend-for-Frontend (`src/auth`): la API hace el flujo Authorization Code + PKCE con el secreto del cliente `busticket-web`, que solo existe en el servidor. Los tokens se guardan en Redis (`sesion:<id>`) y el navegador solo recibe la cookie HttpOnly `bt_sesion`. El access token (5 min) se renueva con el refresh_token cuando le quedan menos de 60 s; el cierre de sesión revoca la sesión en Keycloak.
+  - `GET /api/auth/login` → pantalla de Keycloak · `GET /api/auth/callback` → crea la sesión · `GET /api/auth/sesion` → usuario y vencimiento · `POST /api/auth/renovar` → renovación inmediata · `POST /api/auth/logout` → cierre de sesión.
+- `GET /api/docs`: documentación OpenAPI (Swagger UI); el botón *Authorize* acepta un JWT de Keycloak.
+- `request.http` sigue usando el cliente de servicio `taquilla-demo` (client_credentials) para probar la API sin navegador.

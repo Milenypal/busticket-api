@@ -10,11 +10,13 @@ services:
       KC_HOSTNAME: https://${PUBLIC_HOST:?Defina PUBLIC_HOST en .env}
       KC_PROXY_HEADERS: xforwarded
       KC_HTTP_ENABLED: "true"
+      API_PUBLIC_URL: https://${PUBLIC_HOST}
     restart: unless-stopped
   api:
     ports: !reset []
     environment:
       OIDC_ISSUER: https://${PUBLIC_HOST}/realms/busticket
+      API_PUBLIC_URL: https://${PUBLIC_HOST}
     restart: unless-stopped
   sql:
     restart: unless-stopped

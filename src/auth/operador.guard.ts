@@ -1,18 +1,24 @@
 import {CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException} from '@nestjs/common';
 import {createRemoteJWKSet, jwtVerify} from 'jose';
 import {required} from '../config/env';
+import {SesionService} from './sesion.service';
 
 /**
  * Valida el JWT emitido por el proveedor de identidad (Keycloak, OpenID Connect):
  * firma RS256 con las claves publicadas (JWKS), emisor, audiencia y rol "taquilla".
+ * El token llega como Bearer (request.http, Postman) o desde la sesión del panel (cookie),
+ * en cuyo caso se toma de Redis y se renueva automáticamente si está por vencer.
  */
 @Injectable()
 export class OperadorGuard implements CanActivate {
   private issuer = required('OIDC_ISSUER');
   private keys = createRemoteJWKSet(new URL(process.env.OIDC_JWKS_URL || this.issuer + '/protocol/openid-connect/certs'));
+  constructor(private sesiones: SesionService) {}
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest();
-    const match = /^Bearer ([^ ]+)$/.exec(req.headers.authorization || '');
+    let match = /^Bearer ([^ ]+)$/.exec(req.headers.authorization || '');
+    const idSesion = this.sesiones.leerCookie(req.headers.cookie);
+    if (!match && idSesion) match = ['', (await this.sesiones.obtener(idSesion)).accessToken] as unknown as RegExpExecArray;
     if (!match) throw new UnauthorizedException('Se requiere un token de taquilla.');
     let claims;
     try {

@@ -53,20 +53,64 @@ test('ciclo de taquilla, concurrencia, cancelaci�n y reintento de pago',async(
   assert.equal(c.body.Monto,primero.Tarifa);
   assert.equal((await api('/reservas/'+id+'/cancelacion','PATCH',{},jwt)).status,409);
 });
-test('página de demostración, token por el servidor y Swagger',async()=>{
-  const raiz=base.replace(/\/api$/,'');
+// Navegador mínimo: guarda cookies por host y sigue redirecciones a mano.
+function navegador(){
+  const jar={};
+  const cab=url=>{const c=jar[new URL(url).host]||{};return Object.entries(c).map(([k,v])=>k+'='+v).join('; ')};
+  const guardar=(url,res)=>{const h=new URL(url).host;jar[h]=jar[h]||{};
+    for(const sc of res.headers.getSetCookie()){const [kv]=sc.split(';');const i=kv.indexOf('=');const k=kv.slice(0,i),v=kv.slice(i+1);
+      if(v===''||/max-age=0|expires=thu, 01 jan 1970/i.test(sc))delete jar[h][k];else jar[h][k]=v;}};
+  return {jar,async ir(url,opt={}){let actual=url,res,o=opt;
+    for(let n=0;n<10;n++){res=await fetch(actual,{...o,redirect:'manual',headers:{...(o.headers||{}),Cookie:cab(actual)}});guardar(actual,res);
+      const loc=res.headers.get('location');if(!loc||res.status<300||res.status>=400)break;
+      actual=new URL(loc,actual).toString();o={};}
+    return {res,url:actual};}};
+}
+test('login de taquillero con Keycloak, renovación del token y cierre de sesión',async()=>{
+  const nav=navegador();
+  const host=new URL(base).host;
+  assert.equal((await nav.ir(base+'/auth/sesion')).res.status,401);
+  // 1. El panel redirige a la pantalla de login de Keycloak.
+  const pantalla=await nav.ir(base+'/auth/login');
+  assert.equal(pantalla.res.status,200);
+  assert.match(pantalla.url,/\/protocol\/openid-connect\/auth/);
+  const html=await pantalla.res.text();
+  const accion=/<form[^>]*id="kc-form-login"[^>]*action="([^"]+)"/.exec(html);
+  assert.ok(accion,'Debe mostrarse el formulario de Keycloak');
+  // 2. Keycloak autentica al usuario y vuelve al callback; el backend crea la sesión.
+  const fin=await nav.ir(accion[1].replace(/&amp;/g,'&'),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({username:'taquilla1',password:process.env.TAQUILLA_PASSWORD})});
+  assert.match(fin.url,/\/api\/demo$/);
+  assert.equal(fin.res.status,200);
+  assert.ok(nav.jar[host].bt_sesion,'Debe existir la cookie de sesión');
+  // 3. La sesión no expone tokens y permite usar la API de taquilla.
+  const s1=await nav.ir(base+'/auth/sesion');
+  assert.equal(s1.res.status,200);
+  const d1=await s1.res.json();
+  assert.equal(d1.usuario,'taquilla1');
+  assert.ok(!JSON.stringify(d1).includes('eyJ'),'La sesión no debe devolver tokens');
+  assert.equal((await nav.ir(base+'/pasajeros')).res.status,200);
+  // 4. Renovación con el refresh_token.
+  await new Promise(r=>setTimeout(r,1100));
+  const r2=await nav.ir(base+'/auth/renovar',{method:'POST'});
+  assert.equal(r2.res.status,201);
+  assert.ok(new Date((await r2.res.json()).tokenExpira)>new Date(d1.tokenExpira),'El token renovado vence después');
+  assert.equal((await nav.ir(base+'/pasajeros')).res.status,200);
+  // 5. Cierre de sesión: se borra la cookie y la sesión deja de servir.
+  const idViejo=nav.jar[host].bt_sesion;
+  const salida=await fetch(base+'/auth/logout',{method:'POST',redirect:'manual',headers:{Cookie:'bt_sesion='+idViejo}});
+  assert.equal(salida.status,303);
+  assert.match(salida.headers.get('location'),/\/protocol\/openid-connect\/logout/);
+  assert.equal((await fetch(base+'/pasajeros',{headers:{Cookie:'bt_sesion='+idViejo}})).status,401);
+});
+test('panel de taquilla y Swagger',async()=>{
   const pagina=await fetch(base+'/demo');
   assert.equal(pagina.status,200);
-  assert.match(pagina.headers.get('content-type'),/text\/html/);
-  assert.match(await pagina.text(),/BusTicket/);
-  const malo=await fetch(base+'/demo/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientSecret:'incorrecto'})});
-  assert.equal(malo.status,401);
-  const bueno=await fetch(base+'/demo/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clientSecret:process.env.DEMO_CLIENT_SECRET})});
-  assert.equal(bueno.status,201);
-  const jwt=(await bueno.json()).access_token;
-  assert.equal((await api('/pasajeros','GET',undefined,jwt)).status,200);
-  const docs=await fetch(raiz+'/api/docs-json');
+  const html=await pagina.text();
+  assert.match(html,/Iniciar sesión con Keycloak/);
+  assert.ok(!/client_secret|DEMO_CLIENT_SECRET/.test(html),'El panel no debe pedir secretos');
+  const docs=await fetch(base.replace(/\/api$/,'')+'/api/docs-json');
   assert.equal(docs.status,200);
   const openapi=await docs.json();
-  assert.ok(openapi.paths['/api/reservas'],'Swagger debe documentar /api/reservas');
+  assert.ok(openapi.paths['/api/reservas']&&openapi.paths['/api/auth/login'],'Swagger debe documentar reservas y login');
 });

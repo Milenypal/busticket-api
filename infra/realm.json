@@ -36,6 +36,39 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "busticket-web",
+      "name": "BusTicket (panel de taquilla)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${WEB_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "${API_PUBLIC_URL}/api/auth/callback"
+      ],
+      "webOrigins": [
+        "${API_PUBLIC_URL}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${API_PUBLIC_URL}/api/demo"
+      },
+      "protocolMappers": [
+        {
+          "name": "audiencia-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "busticket-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -46,6 +79,44 @@
       "realmRoles": [
         "taquilla"
       ]
+    },
+    {
+      "username": "taquilla1",
+      "enabled": true,
+      "email": "taquilla1@busticket.test",
+      "emailVerified": true,
+      "firstName": "Ana",
+      "lastName": "Taquilla Lima",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TAQUILLA_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "taquilla"
+      ]
+    },
+    {
+      "username": "taquilla2",
+      "enabled": true,
+      "email": "taquilla2@busticket.test",
+      "emailVerified": true,
+      "firstName": "Luis",
+      "lastName": "Taquilla Ica",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${TAQUILLA_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "taquilla"
+      ]
     }
-  ]
+  ],
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800
 }

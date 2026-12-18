@@ -51,6 +51,10 @@ KC_BOOTSTRAP_ADMIN_USERNAME=admin
 KC_BOOTSTRAP_ADMIN_PASSWORD=$(clave)
 ENV
 fi
+# Variables agregadas en versiones posteriores (login de taquilleros con Keycloak).
+agregar() { grep -q "^$1=" .env || echo "$1=$2" >> .env; }
+agregar WEB_CLIENT_SECRET "$(openssl rand -hex 24)Aa9!"
+agregar TAQUILLA_PASSWORD "Taquilla-$(openssl rand -hex 4)"
 if grep -q '^PUBLIC_HOST=' .env; then sed -i "s|^PUBLIC_HOST=.*|PUBLIC_HOST=$PUBLIC_HOST|" .env
 else echo "PUBLIC_HOST=$PUBLIC_HOST" >> .env; fi
 
@@ -61,6 +65,8 @@ echo "Esperando a https://$PUBLIC_HOST/api/salud ..."
 for _ in $(seq 1 120); do
   if curl -fsS "https://$PUBLIC_HOST/api/salud"; then
     echo; echo "BusTicket está disponible en https://$PUBLIC_HOST/api"
+    echo "Panel: https://$PUBLIC_HOST/api/demo  (usuarios taquilla1 y taquilla2)"
+    echo "Contraseña de los taquilleros:"; grep '^TAQUILLA_PASSWORD=' .env | cut -d= -f2-
     echo "Secreto de la taquilla demo (para request.http):"
     grep '^DEMO_CLIENT_SECRET=' .env | cut -d= -f2-
     exit 0
