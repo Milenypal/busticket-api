@@ -84,4 +84,4 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$CLAVE" > ~/.ssh/azure && chmod 600 ~/.ssh/azure
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/azure "$USUARIO@$HOST" 'bash ~/busticket/busticket-api/infra/azure/actualizar.sh'
+          ssh -i ~/.ssh/azure "$USUARIO@$HOST" 'git -C ~/busticket/busticket-api pull --ff-only && bash ~/busticket/busticket-api/infra/azure/actualizar.sh'

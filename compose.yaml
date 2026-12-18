@@ -28,9 +28,12 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
       DEMO_CLIENT_SECRET: ${DEMO_CLIENT_SECRET}
+      WEB_CLIENT_SECRET: ${WEB_CLIENT_SECRET:?Ejecute setup}
+      TAQUILLA_PASSWORD: ${TAQUILLA_PASSWORD:?Ejecute setup}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3000}
+    # Sin volumen: el realm (clientes, roles y usuarios) se importa de realm.json en cada arranque.
     volumes:
       - ./infra/realm.json:/opt/keycloak/data/import/busticket-realm.json:ro
-      - identidad-data:/opt/keycloak/data
   migrar:
     build: .
     command: ["node","scripts/migrate.cjs"]
@@ -56,6 +59,9 @@ services:
       OIDC_ISSUER: http://localhost:8090/realms/busticket
       OIDC_JWKS_URL: http://identidad:8080/realms/busticket/protocol/openid-connect/certs
       OIDC_AUDIENCE: busticket-api
+      WEB_CLIENT_ID: busticket-web
+      WEB_CLIENT_SECRET: ${WEB_CLIENT_SECRET}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3000}
     ports: ["127.0.0.1:${PORT:-3000}:${PORT:-3000}"]
     depends_on:
       migrar: {condition: service_completed_successfully}
@@ -63,4 +69,3 @@ services:
       identidad: {condition: service_started}
 volumes:
   sql-data:
-  identidad-data:

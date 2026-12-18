@@ -5,6 +5,10 @@ BASE="$HOME/busticket"
 git -C "$BASE/busticket-db" pull --ff-only
 git -C "$BASE/busticket-api" pull --ff-only
 cd "$BASE/busticket-api"
+# Variables agregadas en versiones posteriores (login de taquilleros con Keycloak).
+agregar() { grep -q "^$1=" .env || echo "$1=$2" >> .env; }
+agregar WEB_CLIENT_SECRET "$(openssl rand -hex 24)Aa9!"
+agregar TAQUILLA_PASSWORD "Taquilla-$(openssl rand -hex 4)"
 sudo docker compose -f compose.yaml -f compose.azure.yaml up -d --build --remove-orphans
 sudo docker image prune -f >/dev/null
 HOST="$(grep '^PUBLIC_HOST=' .env | cut -d= -f2-)"
