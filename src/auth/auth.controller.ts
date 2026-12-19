@@ -1,4 +1,4 @@
-import {Controller, Get, Post, Query, Req, Res} from '@nestjs/common';
+import {Controller, Get, Post, Query, Req, Res, UnauthorizedException} from '@nestjs/common';
 import {ApiExcludeEndpoint, ApiTags} from '@nestjs/swagger';
 import type {Request, Response} from 'express';
 import {SesionService} from './sesion.service';
@@ -25,7 +25,15 @@ export class AuthController {
   @ApiExcludeEndpoint()
   @Get('callback')
   async callback(@Query('code') code: string, @Query('state') state: string, @Req() req: Request, @Res() res: Response) {
-    const id = await this.sesiones.completarLogin(code, state, this.sesiones.leerCookie(req.headers.cookie, 'bt_login'));
+    let id: string;
+    try {
+      id = await this.sesiones.completarLogin(code, state, this.sesiones.leerCookie(req.headers.cookie, 'bt_login'));
+    } catch (e) {
+      // El intento venció (más de 5 min en la pantalla de Keycloak) o no coincide: se vuelve al panel con un aviso.
+      if (!(e instanceof UnauthorizedException)) throw e;
+      res.clearCookie('bt_login', this.opciones());
+      return res.redirect(this.sesiones.panelUrl + '?login=reintentar');
+    }
     res.clearCookie('bt_login', this.opciones());
     res.cookie(this.sesiones.cookie, id, this.opciones(12 * 3600_000));
     res.redirect(this.sesiones.panelUrl);
