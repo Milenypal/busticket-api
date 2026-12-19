@@ -83,6 +83,7 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:18px}
   <p class="hint">Login en la pantalla de Keycloak. El token vive en el servidor (Redis) y se renueva solo antes de vencer.</p>
   <div id="sinSesion">
     <a class="btn" href="/api/auth/login">Iniciar sesión con Keycloak</a>
+    <p id="sAviso" class="hint" style="display:none">El intento de inicio de sesión venció (dura 5 minutos). Pulse el botón otra vez.</p>
   </div>
   <div id="conSesion" style="display:none">
     <div class="claims"><b>Usuario:</b> <span id="sUsuario"></span><br><b>Rol:</b> taquilla<br><b>Token vence en:</b> <span id="sCuenta"></span> <span class="hint">(se renueva automáticamente)</span><br><b>Sesión hasta:</b> <span id="sFin"></span></div>
@@ -187,6 +188,7 @@ function verSesion(r){if(!r.ok){S.sesion=null;$('sinSesion').style.display='bloc
   S.sesion=r.data;$('dKc').className='dot ok';$('sinSesion').style.display='none';$('conSesion').style.display='block';
   $('sUsuario').textContent=r.data.nombre+' ('+r.data.usuario+')';$('sFin').textContent=new Date(r.data.sesionExpira).toLocaleTimeString('es-PE');cuenta()}
 function sesion(){return api('GET','/api/auth/sesion').then(verSesion)}
+if(/[?&]login=reintentar/.test(location.search)){$('sAviso').style.display='block';history.replaceState(null,'',location.pathname)}
 $('bRenovar').onclick=function(){api('POST','/api/auth/renovar').then(function(r){if(r.ok)sesion();else verSesion(r)})};
 setInterval(cuenta,1000);
 setInterval(function(){if(S.sesion)sesion()},60000);
